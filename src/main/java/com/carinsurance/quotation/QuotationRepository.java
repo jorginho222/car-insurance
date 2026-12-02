@@ -1,6 +1,8 @@
 package com.carinsurance.quotation;
 
+import com.carinsurance.quotation.dto.QuotationSummary;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,6 +21,25 @@ public interface QuotationRepository extends JpaRepository<Quotation, Long> {
     /** The quotation with what a policy needs: valuation (and catalog entry), locality (and zone) and plans. */
     @EntityGraph(attributePaths = {"valuation.catalog", "locality.zone", "plans"})
     Optional<Quotation> findForPolicyById(Long id);
+
+    /**
+     * Every quotation without its plans, newest first. The status is as of {@code today}, by the same rule as
+     * {@link Quotation#statusOn(LocalDate)}. {@code q.status} must stay the first result of the {@code case}: Hibernate
+     * takes the type from it, and would otherwise write the enum literal as its ordinal.
+     */
+    @Query("""
+            select new com.carinsurance.quotation.dto.QuotationSummary(
+                q.code,
+                case when q.status <> com.carinsurance.quotation.QuotationStatus.QUOTED or q.validUntil >= :today
+                    then q.status else com.carinsurance.quotation.QuotationStatus.EXPIRED end,
+                q.quotedAt, q.validUntil,
+                c.make, c.model, c.modelVersion, v.year, c.vehicleType, v.value,
+                l.postalCode, l.name, l.province, z.name)
+            from Quotation q
+            join q.valuation v join v.catalog c
+            join q.locality l join l.zone z
+            order by q.quotedAt desc, q.id desc""")
+    List<QuotationSummary> findAllSummaries(@Param("today") LocalDate today);
 
     /**
      * Open quotations of an email (stored lower-cased): {@link QuotationStatus#QUOTED} and valid through at least

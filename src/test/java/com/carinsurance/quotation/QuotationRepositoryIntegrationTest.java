@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.carinsurance.TestcontainersConfiguration;
 import com.carinsurance.location.Locality;
 import com.carinsurance.location.LocalityRepository;
+import com.carinsurance.quotation.dto.QuotationSummary;
 import com.carinsurance.vehicle.VehicleCatalog;
 import com.carinsurance.vehicle.VehicleCatalogRepository;
 import com.carinsurance.vehicle.VehicleCatalogTestData;
@@ -134,6 +135,50 @@ class QuotationRepositoryIntegrationTest {
     }
 
     @Test
+    void findsAllSummariesNewestFirst() {
+        Quotation older = newQuotation(TODAY.plusDays(15));
+        Quotation newer = newQuotation(TODAY.plusDays(15));
+
+        assertThat(repository.findAllSummaries(TODAY))
+                .extracting(QuotationSummary::code)
+                .containsSubsequence(newer.getCode(), older.getCode());
+    }
+
+    @Test
+    void summaryHasTheQuotationVehicleAndRiskData() {
+        Quotation saved = newQuotation(TODAY.plusDays(15));
+
+        assertThat(summaryOf(saved))
+                .isEqualTo(new QuotationSummary(
+                        saved.getCode(),
+                        QuotationStatus.QUOTED,
+                        saved.getQuotedAt(),
+                        TODAY.plusDays(15),
+                        valuation.getCatalog().getMake(),
+                        "Alpha",
+                        "1.0 Base",
+                        2021,
+                        VehicleType.CAR,
+                        new BigDecimal("20000.00"),
+                        "1602",
+                        locality.getName(),
+                        locality.getProvince(),
+                        "GBA"));
+    }
+
+    @Test
+    void summaryStatusIsAsOfToday() {
+        Quotation lastValidDay = newQuotation(TODAY);
+        Quotation pastDue = newQuotation(TODAY.minusDays(1));
+        Quotation acceptedPastDue = newQuotation(TODAY.minusDays(1));
+        jdbcTemplate.update("UPDATE quotation SET status = 'ACCEPTED' WHERE id = ?", acceptedPastDue.getId());
+
+        assertThat(summaryOf(lastValidDay).status()).isEqualTo(QuotationStatus.QUOTED);
+        assertThat(summaryOf(pastDue).status()).isEqualTo(QuotationStatus.EXPIRED);
+        assertThat(summaryOf(acceptedPastDue).status()).isEqualTo(QuotationStatus.ACCEPTED);
+    }
+
+    @Test
     void paymentOptionsAreStoredAsJsonb() {
         Quotation saved = newQuotation(TODAY.plusDays(15));
 
@@ -174,6 +219,13 @@ class QuotationRepositoryIntegrationTest {
         assertThat(count("""
                         SELECT count(*) FROM quotation_plan_coverage c
                         WHERE NOT EXISTS (SELECT 1 FROM quotation_plan p WHERE p.id = c.quotation_plan_id)""", null)).isZero();
+    }
+
+    private QuotationSummary summaryOf(Quotation quotation) {
+        return repository.findAllSummaries(TODAY).stream()
+                .filter(summary -> summary.code().equals(quotation.getCode()))
+                .findFirst()
+                .orElseThrow();
     }
 
     private String storedStatus(Quotation quotation) {

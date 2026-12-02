@@ -166,6 +166,7 @@ catalog cascade (ending at a valuation) and the locality with the postal code lo
 |---|---|---|---|
 | POST | `/api/v1/quotations` | 201 + `Location` | 400 validation / valuation not current, 404 valuation or locality, 422 driver under 18 |
 | GET | `/api/v1/quotations/{id}` | 200 | 404 |
+| GET | `/api/v1/quotations/all` | 200 (list, not paged) | — |
 | GET | `/api/v1/quotations?email=&page=&size=&sort=` or `?code=` | 200 (paged) | 400 neither or both of `email` / `code`, invalid `email` |
 
 ```json
@@ -226,6 +227,33 @@ Code:
 - `QuotationCodeGenerator` takes the next number from `quotation_code_counter` (one row per year) inside the
   quoting transaction. Concurrent quotations get distinct numbers, and a failed quotation gives its number back, so
   there are no gaps.
+
+Find all (`GET /api/v1/quotations/all`):
+- Returns every stored quotation as a plain JSON array, whatever its status, newest first (`quotedAt` descending).
+- Each item is a flat summary (`QuotationSummary`), without the id, email, driver and plans. It is
+  identified by its `code`.
+- `status` is as of today: a quotation past its `validUntil` is `EXPIRED` even before the job updates it.
+
+```json
+[
+  {
+    "code": "Q-2026-000123",
+    "status": "QUOTED",
+    "quotedAt": "2026-11-25T13:00:00Z",
+    "validUntil": "2026-12-10",
+    "vehicleMake": "Toyota",
+    "vehicleModel": "Corolla",
+    "vehicleModelVersion": "2.0 XEI CVT",
+    "vehicleYear": 2021,
+    "vehicleType": "CAR",
+    "sumInsured": 20000.00,
+    "postalCode": "1602",
+    "locality": "FLORIDA",
+    "province": "Buenos Aires",
+    "zone": "GBA"
+  }
+]
+```
 
 Search (`GET /api/v1/quotations`):
 - Filters by `email` **or** by `code`: exactly one is required (none or both → 400). Matched ignoring case and

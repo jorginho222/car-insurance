@@ -7,6 +7,7 @@ import com.carinsurance.location.LocalityRepository;
 import com.carinsurance.location.Zone;
 import com.carinsurance.quotation.dto.QuotationRequest;
 import com.carinsurance.quotation.dto.QuotationResponse;
+import com.carinsurance.quotation.dto.QuotationSummary;
 import com.carinsurance.vehicle.VehicleCatalogService;
 import com.carinsurance.vehicle.VehicleType;
 import com.carinsurance.vehicle.VehicleValuation;
@@ -15,6 +16,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.springframework.data.domain.Page;
@@ -118,6 +120,11 @@ public class QuotationService {
         Quotation quotation =
                 repository.findDetailedById(id).orElseThrow(() -> new ResourceNotFoundException(QUOTATION, id));
         return mapper.toResponse(quotation, LocalDate.now(clock));
+    }
+
+    /** Every stored quotation without its plans, whatever its status, newest first. */
+    public List<QuotationSummary> findAll() {
+        return repository.findAllSummaries(LocalDate.now(clock));
     }
 
     /**

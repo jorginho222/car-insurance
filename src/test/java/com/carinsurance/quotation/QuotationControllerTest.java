@@ -17,6 +17,7 @@ import com.carinsurance.common.exception.InvalidRequestException;
 import com.carinsurance.common.exception.ResourceNotFoundException;
 import com.carinsurance.quotation.dto.QuotationRequest;
 import com.carinsurance.quotation.dto.QuotationResponse;
+import com.carinsurance.quotation.dto.QuotationSummary;
 import com.carinsurance.vehicle.VehicleType;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -160,6 +161,47 @@ class QuotationControllerTest {
                 .andExpect(jsonPath("$.id").value(30))
                 .andExpect(jsonPath("$.status").value("QUOTED"))
                 .andExpect(jsonPath("$.plans[0].name").value("CIVIL_LIABILITY"));
+    }
+
+    @Test
+    void findsAllQuotationsAsAPlainListOfSummaries() throws Exception {
+        QuotationSummary summary = new QuotationSummary(
+                "Q-2026-000123",
+                QuotationStatus.QUOTED,
+                Instant.parse("2026-11-25T13:00:00Z"),
+                LocalDate.of(2026, 12, 10),
+                "Toyota",
+                "Corolla",
+                "2.0 XEI CVT",
+                2021,
+                VehicleType.CAR,
+                new BigDecimal("20000.00"),
+                "1708",
+                "MORON",
+                "Buenos Aires",
+                "GBA");
+        given(service.findAll()).willReturn(List.of(summary));
+
+        mockMvc.perform(get(BASE + "/all"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].code").value("Q-2026-000123"))
+                .andExpect(jsonPath("$[0].status").value("QUOTED"))
+                .andExpect(jsonPath("$[0].quotedAt").value("2026-11-25T13:00:00Z"))
+                .andExpect(jsonPath("$[0].validUntil").value("2026-12-10"))
+                .andExpect(jsonPath("$[0].vehicleMake").value("Toyota"))
+                .andExpect(jsonPath("$[0].vehicleModel").value("Corolla"))
+                .andExpect(jsonPath("$[0].vehicleModelVersion").value("2.0 XEI CVT"))
+                .andExpect(jsonPath("$[0].vehicleYear").value(2021))
+                .andExpect(jsonPath("$[0].vehicleType").value("CAR"))
+                .andExpect(jsonPath("$[0].sumInsured").value(20000.00))
+                .andExpect(jsonPath("$[0].postalCode").value("1708"))
+                .andExpect(jsonPath("$[0].locality").value("MORON"))
+                .andExpect(jsonPath("$[0].province").value("Buenos Aires"))
+                .andExpect(jsonPath("$[0].zone").value("GBA"))
+                .andExpect(jsonPath("$[0].id").doesNotExist())
+                .andExpect(jsonPath("$[0].email").doesNotExist())
+                .andExpect(jsonPath("$[0].plans").doesNotExist());
     }
 
     @Test

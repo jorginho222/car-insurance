@@ -17,6 +17,7 @@ import com.carinsurance.location.Zone;
 import com.carinsurance.quotation.dto.QuotationRequest;
 import com.carinsurance.quotation.dto.QuotationResponse;
 import com.carinsurance.quotation.dto.QuotationResponse.PlanQuote;
+import com.carinsurance.quotation.dto.QuotationSummary;
 import com.carinsurance.vehicle.VehicleCatalog;
 import com.carinsurance.vehicle.VehicleCatalogService;
 import com.carinsurance.vehicle.VehicleCatalogTestData;
@@ -253,6 +254,28 @@ class QuotationServiceTest {
         assertThatThrownBy(() -> service.findById(99L))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("Quotation");
+    }
+
+    @Test
+    void findsAllQuotationSummariesAsOfToday() {
+        QuotationSummary summary = new QuotationSummary(
+                "Q-2026-000123",
+                QuotationStatus.QUOTED,
+                Instant.parse("2026-11-25T13:00:00Z"),
+                LocalDate.of(2026, 12, 10),
+                "Toyota",
+                "Corolla",
+                "2.0 XEI CVT",
+                2021,
+                VehicleType.CAR,
+                new BigDecimal("20000.00"),
+                "1708",
+                "MORON",
+                "Buenos Aires",
+                "GBA");
+        given(repository.findAllSummaries(TODAY)).willReturn(List.of(summary));
+
+        assertThat(service.findAll()).containsExactly(summary);
     }
 
     @Test
