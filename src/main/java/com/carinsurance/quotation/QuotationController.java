@@ -2,9 +2,11 @@ package com.carinsurance.quotation;
 
 import com.carinsurance.quotation.dto.QuotationRequest;
 import com.carinsurance.quotation.dto.QuotationResponse;
+import com.carinsurance.quotation.dto.QuotationSummary;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import java.net.URI;
+import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -47,6 +49,12 @@ public class QuotationController {
     @GetMapping("/{id}")
     public QuotationResponse findById(@PathVariable Long id) {
         return service.findById(id);
+    }
+
+    /** Every stored quotation without its plans, whatever its status, newest first. Not paginated. */
+    @GetMapping("/all")
+    public List<QuotationSummary> findAll() {
+        return service.findAll();
     }
 
     /**

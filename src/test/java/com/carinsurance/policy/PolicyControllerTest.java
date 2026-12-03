@@ -13,8 +13,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.carinsurance.common.exception.ConflictException;
 import com.carinsurance.common.exception.ResourceNotFoundException;
 import com.carinsurance.policy.dto.PolicyResponse;
+import com.carinsurance.policy.dto.PolicySummary;
+import com.carinsurance.quotation.Plan;
+import com.carinsurance.vehicle.VehicleType;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -137,6 +142,59 @@ class PolicyControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.title").value("Conflict"))
                 .andExpect(jsonPath("$.detail").value("already a policy"));
+    }
+
+    @Test
+    void findsAllPoliciesAsAPlainListOfSummaries() throws Exception {
+        PolicySummary summary = new PolicySummary(
+                "AU-2026-0000001",
+                LocalDate.of(2026, 12, 1),
+                LocalDate.of(2027, 12, 1),
+                "Q-2026-000007",
+                Plan.FULL_COVERAGE,
+                12,
+                new BigDecimal("105.60"),
+                PaymentMethod.CARD,
+                "jane@example.com",
+                "AB123CD",
+                VehicleType.CAR,
+                "Toyota",
+                "Corolla",
+                "2.0 XEI CVT",
+                2021,
+                new BigDecimal("20000.00"),
+                "1602",
+                "FLORIDA",
+                "Buenos Aires",
+                "GBA",
+                Instant.parse("2026-11-27T15:00:00Z"));
+        given(service.findAll()).willReturn(List.of(summary));
+
+        mockMvc.perform(get(BASE + "/all"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].length()").value(21))
+                .andExpect(jsonPath("$[0].number").value("AU-2026-0000001"))
+                .andExpect(jsonPath("$[0].validFrom").value("2026-12-01"))
+                .andExpect(jsonPath("$[0].validTo").value("2027-12-01"))
+                .andExpect(jsonPath("$[0].quotationCode").value("Q-2026-000007"))
+                .andExpect(jsonPath("$[0].planName").value("FULL_COVERAGE"))
+                .andExpect(jsonPath("$[0].paymentOptionInstallments").value(12))
+                .andExpect(jsonPath("$[0].paymentOptionInstallmentAmount").value(105.60))
+                .andExpect(jsonPath("$[0].paymentMethod").value("CARD"))
+                .andExpect(jsonPath("$[0].insuredEmail").value("jane@example.com"))
+                .andExpect(jsonPath("$[0].vehicleLicensePlate").value("AB123CD"))
+                .andExpect(jsonPath("$[0].vehicleType").value("CAR"))
+                .andExpect(jsonPath("$[0].vehicleMake").value("Toyota"))
+                .andExpect(jsonPath("$[0].vehicleModel").value("Corolla"))
+                .andExpect(jsonPath("$[0].vehicleModelVersion").value("2.0 XEI CVT"))
+                .andExpect(jsonPath("$[0].vehicleYear").value(2021))
+                .andExpect(jsonPath("$[0].vehicleValue").value(20000.00))
+                .andExpect(jsonPath("$[0].postalCode").value("1602"))
+                .andExpect(jsonPath("$[0].localityName").value("FLORIDA"))
+                .andExpect(jsonPath("$[0].province").value("Buenos Aires"))
+                .andExpect(jsonPath("$[0].zoneName").value("GBA"))
+                .andExpect(jsonPath("$[0].createdAt").value("2026-11-27T15:00:00Z"));
     }
 
     @Test

@@ -166,6 +166,7 @@ catalog cascade (ending at a valuation) and the locality with the postal code lo
 |---|---|---|---|
 | POST | `/api/v1/quotations` | 201 + `Location` | 400 validation / valuation not current, 404 valuation or locality, 422 driver under 18 |
 | GET | `/api/v1/quotations/{id}` | 200 | 404 |
+| GET | `/api/v1/quotations/all` | 200 (list, not paged) | — |
 | GET | `/api/v1/quotations?email=&page=&size=&sort=` or `?code=` | 200 (paged) | 400 neither or both of `email` / `code`, invalid `email` |
 
 ```json
@@ -227,6 +228,33 @@ Code:
   quoting transaction. Concurrent quotations get distinct numbers, and a failed quotation gives its number back, so
   there are no gaps.
 
+Find all (`GET /api/v1/quotations/all`):
+- Returns every stored quotation as a plain JSON array, whatever its status, newest first (`quotedAt` descending).
+- Each item is a flat summary (`QuotationSummary`), without the id, email, driver and plans. It is
+  identified by its `code`.
+- `status` is as of today: a quotation past its `validUntil` is `EXPIRED` even before the job updates it.
+
+```json
+[
+  {
+    "code": "Q-2026-000123",
+    "status": "QUOTED",
+    "quotedAt": "2026-11-25T13:00:00Z",
+    "validUntil": "2026-12-10",
+    "vehicleMake": "Toyota",
+    "vehicleModel": "Corolla",
+    "vehicleModelVersion": "2.0 XEI CVT",
+    "vehicleYear": 2021,
+    "vehicleType": "CAR",
+    "sumInsured": 20000.00,
+    "postalCode": "1602",
+    "locality": "FLORIDA",
+    "province": "Buenos Aires",
+    "zone": "GBA"
+  }
+]
+```
+
 Search (`GET /api/v1/quotations`):
 - Filters by `email` **or** by `code`: exactly one is required (none or both → 400). Matched ignoring case and
   surrounding spaces. No match → empty page.
@@ -269,6 +297,7 @@ transaction it creates the insured and the insured vehicle and marks the quotati
 |---|---|---|---|
 | POST | `/api/v1/policies` | 201 + `Location` | 400 validation / plan not in quotation / installments not offered / `validFrom` out of range, 404 quotation, 409 quotation not open / plate already insured for that period / duplicate document or email |
 | GET | `/api/v1/policies/{id}` | 200 | 404 |
+| GET | `/api/v1/policies/all` | 200 (list, not paged) | — |
 
 Request:
 ```json
@@ -333,6 +362,40 @@ Rules:
 Number:
 - `AU-`, the issue year, and a correlative number padded to 7 digits, e.g. `AU-2026-0000123`. It restarts at 1
   every year, the same way quotation codes do (`PolicyNumberGenerator`, table `policy_number_counter`).
+
+Find all (`GET /api/v1/policies/all`):
+- Returns every policy as a plain JSON array, newest first (`createdAt` descending).
+- Each item is a flat summary (`PolicySummary`), without ids. It is identified by its `number`.
+- `paymentOptionInstallmentAmount` is the regular installment; the first one can differ by the leftover cents.
+- `vehicleValue` is the value of the quoted valuation.
+
+```json
+[
+  {
+    "number": "AU-2026-0000001",
+    "validFrom": "2026-12-01",
+    "validTo": "2027-12-01",
+    "quotationCode": "Q-2026-000123",
+    "planName": "FULL_COVERAGE",
+    "paymentOptionInstallments": 12,
+    "paymentOptionInstallmentAmount": 105.60,
+    "paymentMethod": "CARD",
+    "insuredEmail": "jane@example.com",
+    "vehicleLicensePlate": "AB123CD",
+    "vehicleType": "CAR",
+    "vehicleMake": "Toyota",
+    "vehicleModel": "Corolla",
+    "vehicleModelVersion": "2.0 XEI CVT",
+    "vehicleYear": 2021,
+    "vehicleValue": 20000.00,
+    "postalCode": "1602",
+    "localityName": "FLORIDA",
+    "province": "Buenos Aires",
+    "zoneName": "GBA",
+    "createdAt": "2026-11-27T15:00:00Z"
+  }
+]
+```
 
 Storage: table `policy` (number, insured, insured vehicle, quotation plan (unique), locality, validFrom, validTo,
 payment option JSONB, payment method). Created by `V14__create_policy.sql`, which also adds the vehicle's engine
