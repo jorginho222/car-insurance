@@ -17,18 +17,16 @@ public interface PolicyRepository extends JpaRepository<Policy, Long> {
             })
     Optional<Policy> findDetailedById(Long id);
 
-    /** Every policy as flat data, newest first. */
+    /** Every policy as flat data, without personal data, newest first. */
     @Query("""
             select new com.carinsurance.policy.dto.PolicySummary(
                 p.number, p.validFrom, p.validTo,
                 q.code, qp.name, p.paymentOption, p.paymentMethod,
-                i.email, iv.licensePlate,
                 c.vehicleType, c.make, c.model, c.modelVersion, v.year, v.value,
                 l.postalCode, l.name, l.province, z.name,
                 p.createdAt)
             from Policy p
             join p.quotationPlan qp join qp.quotation q
-            join p.insured i
             join p.insuredVehicle iv join iv.valuation v join v.catalog c
             join p.locality l join l.zone z
             order by p.createdAt desc, p.id desc""")
