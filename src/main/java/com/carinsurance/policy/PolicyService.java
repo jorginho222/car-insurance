@@ -14,17 +14,20 @@ import com.carinsurance.insured.NewInsuredVehicle;
 import com.carinsurance.location.Locality;
 import com.carinsurance.policy.dto.PolicyRequest;
 import com.carinsurance.policy.dto.PolicyResponse;
+import com.carinsurance.policy.dto.PolicySummary;
 import com.carinsurance.quotation.PaymentOption;
 import com.carinsurance.quotation.Quotation;
 import com.carinsurance.quotation.QuotationPlan;
 import com.carinsurance.quotation.QuotationRepository;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Issues policies from quoted plans, creating the insured and the insured vehicle with them, and reads them by id.
+ * Issues policies from quoted plans, creating the insured and the insured vehicle with them, and reads them by id or
+ * all together as summaries.
  */
 @Service
 @Transactional(readOnly = true)
@@ -130,6 +133,11 @@ public class PolicyService {
     public PolicyResponse findById(Long id) {
         return mapper.toResponse(
                 repository.findDetailedById(id).orElseThrow(() -> new ResourceNotFoundException(POLICY, id)));
+    }
+
+    /** Every policy as flat data, newest first. */
+    public List<PolicySummary> findAll() {
+        return repository.findAllSummaries();
     }
 
     private static QuotationPlan findPlan(Quotation quotation, Long planId) {

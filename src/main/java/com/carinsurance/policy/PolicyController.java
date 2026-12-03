@@ -2,8 +2,10 @@ package com.carinsurance.policy;
 
 import com.carinsurance.policy.dto.PolicyRequest;
 import com.carinsurance.policy.dto.PolicyResponse;
+import com.carinsurance.policy.dto.PolicySummary;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -13,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-/** Issues a policy from a quoted plan (creating its insured and vehicle) and reads policies by id. */
+/** Issues a policy from a quoted plan (creating its insured and vehicle) and reads policies by id or all together. */
 @RestController
 @RequestMapping("/api/v1/policies")
 public class PolicyController {
@@ -37,5 +39,10 @@ public class PolicyController {
     @GetMapping("/{id}")
     public PolicyResponse findById(@PathVariable Long id) {
         return service.findById(id);
+    }
+
+    @GetMapping("/all")
+    public List<PolicySummary> findAll() {
+        return service.findAll();
     }
 }

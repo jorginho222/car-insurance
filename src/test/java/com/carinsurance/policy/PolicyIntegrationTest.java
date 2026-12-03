@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.carinsurance.TestcontainersConfiguration;
 import com.carinsurance.location.Locality;
 import com.carinsurance.location.LocalityRepository;
+import com.carinsurance.policy.dto.PolicySummary;
+import com.carinsurance.quotation.Plan;
 import com.carinsurance.vehicle.VehicleCatalog;
 import com.carinsurance.vehicle.VehicleCatalogRepository;
 import com.carinsurance.vehicle.VehicleCatalogTestData;
@@ -17,6 +19,8 @@ import com.carinsurance.vehicle.VehicleType;
 import com.carinsurance.vehicle.VehicleValuation;
 import com.carinsurance.vehicle.VehicleValuationRepository;
 import com.jayway.jsonpath.JsonPath;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +53,9 @@ class PolicyIntegrationTest {
 
     @Autowired
     private LocalityRepository localityRepository;
+
+    @Autowired
+    private PolicyRepository repository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -240,6 +247,68 @@ class PolicyIntegrationTest {
                 .andExpect(status().isBadRequest());
         createPolicy(quotation.quotationId(), quotation.fullCoverage(), today.plusDays(31), "VAL123")
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void summaryHasThePolicyData() throws Exception {
+        QuotedPlans quotation = quote();
+        String created = createPolicy(quotation.quotationId(), quotation.fullCoverage(), today, "AB555CD")
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        BigDecimal installmentAmount = new BigDecimal(
+                JsonPath.read(created, "$.paymentOption.installmentAmount").toString());
+
+        assertThat(repository.findAllSummaries())
+                .singleElement()
+                .usingRecursiveComparison()
+                .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
+                .ignoringFields("createdAt")
+                .isEqualTo(new PolicySummary(
+                        JsonPath.read(created, "$.number"),
+                        today,
+                        today.plusYears(1),
+                        JsonPath.read(created, "$.quotation.code"),
+                        Plan.FULL_COVERAGE,
+                        12,
+                        installmentAmount,
+                        PaymentMethod.CARD,
+                        JsonPath.read(created, "$.insured.email"),
+                        "AB555CD",
+                        VehicleType.CAR,
+                        valuation.getCatalog().getMake(),
+                        "Alpha",
+                        "1.0 Base",
+                        2021,
+                        new BigDecimal("20000.00"),
+                        "1602",
+                        "FLORIDA",
+                        locality.getProvince(),
+                        "GBA",
+                        Instant.EPOCH));
+        assertThat(repository.findAllSummaries().getFirst().createdAt()).isNotNull();
+    }
+
+    @Test
+    void findsAllPoliciesNewestFirst() throws Exception {
+        mockMvc.perform(get(BASE + "/all"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        QuotedPlans older = quote();
+        createPolicy(older.quotationId(), older.fullCoverage(), today, "AB666CD")
+                .andExpect(status().isCreated());
+        QuotedPlans newer = quote();
+        createPolicy(newer.quotationId(), newer.civilLiability(), today, "AB777CD")
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get(BASE + "/all"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].vehicleLicensePlate").value("AB777CD"))
+                .andExpect(jsonPath("$[0].planName").value("CIVIL_LIABILITY"))
+                .andExpect(jsonPath("$[1].vehicleLicensePlate").value("AB666CD"));
     }
 
     @Test
