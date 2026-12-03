@@ -155,8 +155,6 @@ class PolicyControllerTest {
                 12,
                 new BigDecimal("105.60"),
                 PaymentMethod.CARD,
-                "jane@example.com",
-                "AB123CD",
                 VehicleType.CAR,
                 "Toyota",
                 "Corolla",
@@ -173,7 +171,7 @@ class PolicyControllerTest {
         mockMvc.perform(get(BASE + "/all"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].length()").value(21))
+                .andExpect(jsonPath("$[0].length()").value(19))
                 .andExpect(jsonPath("$[0].number").value("AU-2026-0000001"))
                 .andExpect(jsonPath("$[0].validFrom").value("2026-12-01"))
                 .andExpect(jsonPath("$[0].validTo").value("2027-12-01"))
@@ -182,8 +180,8 @@ class PolicyControllerTest {
                 .andExpect(jsonPath("$[0].paymentOptionInstallments").value(12))
                 .andExpect(jsonPath("$[0].paymentOptionInstallmentAmount").value(105.60))
                 .andExpect(jsonPath("$[0].paymentMethod").value("CARD"))
-                .andExpect(jsonPath("$[0].insuredEmail").value("jane@example.com"))
-                .andExpect(jsonPath("$[0].vehicleLicensePlate").value("AB123CD"))
+                .andExpect(jsonPath("$[0].insuredEmail").doesNotExist())
+                .andExpect(jsonPath("$[0].vehicleLicensePlate").doesNotExist())
                 .andExpect(jsonPath("$[0].vehicleType").value("CAR"))
                 .andExpect(jsonPath("$[0].vehicleMake").value("Toyota"))
                 .andExpect(jsonPath("$[0].vehicleModel").value("Corolla"))

@@ -9,8 +9,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * A policy as flat data, for listing. Selected directly by the query, so no entities are loaded. It covers
- * [validFrom, validTo): validTo is the day after the last covered day.
+ * A policy as flat data, for listing, without the insured's personal data or the license plate. Selected directly by
+ * the query, so no entities are loaded. It covers [validFrom, validTo): validTo is the day after the last covered day.
  */
 public record PolicySummary(
         String number,
@@ -21,8 +21,6 @@ public record PolicySummary(
         Integer paymentOptionInstallments,
         BigDecimal paymentOptionInstallmentAmount,
         PaymentMethod paymentMethod,
-        String insuredEmail,
-        String vehicleLicensePlate,
         VehicleType vehicleType,
         String vehicleMake,
         String vehicleModel,
@@ -44,8 +42,6 @@ public record PolicySummary(
             Plan planName,
             PaymentOption paymentOption,
             PaymentMethod paymentMethod,
-            String insuredEmail,
-            String vehicleLicensePlate,
             VehicleType vehicleType,
             String vehicleMake,
             String vehicleModel,
@@ -66,8 +62,6 @@ public record PolicySummary(
                 paymentOption.installments(),
                 paymentOption.installmentAmount(),
                 paymentMethod,
-                insuredEmail,
-                vehicleLicensePlate,
                 vehicleType,
                 vehicleMake,
                 vehicleModel,

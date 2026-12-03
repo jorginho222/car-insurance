@@ -365,7 +365,8 @@ Number:
 
 Find all (`GET /api/v1/policies/all`):
 - Returns every policy as a plain JSON array, newest first (`createdAt` descending).
-- Each item is a flat summary (`PolicySummary`), without ids. It is identified by its `number`.
+- Each item is a flat summary (`PolicySummary`), without ids, the insured's personal data or the license plate. It is
+  identified by its `number`.
 - `paymentOptionInstallmentAmount` is the regular installment; the first one can differ by the leftover cents.
 - `vehicleValue` is the value of the quoted valuation.
 
@@ -380,8 +381,6 @@ Find all (`GET /api/v1/policies/all`):
     "paymentOptionInstallments": 12,
     "paymentOptionInstallmentAmount": 105.60,
     "paymentMethod": "CARD",
-    "insuredEmail": "jane@example.com",
-    "vehicleLicensePlate": "AB123CD",
     "vehicleType": "CAR",
     "vehicleMake": "Toyota",
     "vehicleModel": "Corolla",

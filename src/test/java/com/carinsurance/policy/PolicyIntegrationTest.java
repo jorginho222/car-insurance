@@ -274,8 +274,6 @@ class PolicyIntegrationTest {
                         12,
                         installmentAmount,
                         PaymentMethod.CARD,
-                        JsonPath.read(created, "$.insured.email"),
-                        "AB555CD",
                         VehicleType.CAR,
                         valuation.getCatalog().getMake(),
                         "Alpha",
@@ -306,9 +304,8 @@ class PolicyIntegrationTest {
         mockMvc.perform(get(BASE + "/all"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].vehicleLicensePlate").value("AB777CD"))
                 .andExpect(jsonPath("$[0].planName").value("CIVIL_LIABILITY"))
-                .andExpect(jsonPath("$[1].vehicleLicensePlate").value("AB666CD"));
+                .andExpect(jsonPath("$[1].planName").value("FULL_COVERAGE"));
     }
 
     @Test
