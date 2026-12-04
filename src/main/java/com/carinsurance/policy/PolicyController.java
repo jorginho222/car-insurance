@@ -1,8 +1,10 @@
 package com.carinsurance.policy;
 
+import com.carinsurance.common.security.SecurityConfig;
 import com.carinsurance.policy.dto.PolicyRequest;
 import com.carinsurance.policy.dto.PolicyResponse;
 import com.carinsurance.policy.dto.PolicySummary;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
@@ -42,6 +44,7 @@ public class PolicyController {
     }
 
     @GetMapping("/all")
+    @SecurityRequirement(name = SecurityConfig.API_KEY_SCHEME)
     public List<PolicySummary> findAll() {
         return service.findAll();
     }

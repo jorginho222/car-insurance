@@ -45,8 +45,9 @@ Content-Type: application/json
 ### Get quotation by id (status is EXPIRED once validUntil has passed)
 GET http://localhost:8080/api/v1/quotations/3
 
-### Get all quotations (any status, newest first, not paged)
+### Get all quotations (any status, newest first, not paged). Needs the API key, see the README
 GET http://localhost:8080/api/v1/quotations/all
+X-API-Key: {{reportsApiKey}}
 
 ### Search quotations by email (grouped by vehicle, newest first)
 GET http://localhost:8080/api/v1/quotations?email=driver@example.com
@@ -80,5 +81,6 @@ Content-Type: application/json
 ### Get policy by id
 GET http://localhost:8080/api/v1/policies/1
 
-### Get all policies (newest first, not paged)
+### Get all policies (newest first, not paged). Needs the API key, see the README
 GET http://localhost:8080/api/v1/policies/all
+X-API-Key: {{reportsApiKey}}

@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.carinsurance.common.exception.ResourceNotFoundException;
+import com.carinsurance.common.security.SecurityConfig;
 import com.carinsurance.insured.dto.AddressDto;
 import com.carinsurance.insured.dto.InsuredResponse;
 import java.time.Instant;
@@ -18,6 +19,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
@@ -25,6 +27,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(InsuredController.class)
+@Import(SecurityConfig.class)
 class InsuredControllerTest {
 
     @Autowired

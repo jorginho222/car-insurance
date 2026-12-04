@@ -1,8 +1,10 @@
 package com.carinsurance.quotation;
 
+import com.carinsurance.common.security.SecurityConfig;
 import com.carinsurance.quotation.dto.QuotationRequest;
 import com.carinsurance.quotation.dto.QuotationResponse;
 import com.carinsurance.quotation.dto.QuotationSummary;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import java.net.URI;
@@ -53,6 +55,7 @@ public class QuotationController {
 
     /** Every stored quotation without its plans, whatever its status, newest first. Not paginated. */
     @GetMapping("/all")
+    @SecurityRequirement(name = SecurityConfig.API_KEY_SCHEME)
     public List<QuotationSummary> findAll() {
         return service.findAll();
     }

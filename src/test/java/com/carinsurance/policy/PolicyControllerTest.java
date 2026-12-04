@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.carinsurance.common.exception.ConflictException;
 import com.carinsurance.common.exception.ResourceNotFoundException;
+import com.carinsurance.common.security.ApiKeyTestData;
+import com.carinsurance.common.security.SecurityConfig;
 import com.carinsurance.policy.dto.PolicyResponse;
 import com.carinsurance.policy.dto.PolicySummary;
 import com.carinsurance.quotation.Plan;
@@ -25,11 +27,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(PolicyController.class)
+@Import(SecurityConfig.class)
 class PolicyControllerTest {
 
     private static final String BASE = "/api/v1/policies";
@@ -168,7 +172,7 @@ class PolicyControllerTest {
                 Instant.parse("2026-11-27T15:00:00Z"));
         given(service.findAll()).willReturn(List.of(summary));
 
-        mockMvc.perform(get(BASE + "/all"))
+        mockMvc.perform(get(BASE + "/all").header(ApiKeyTestData.HEADER, ApiKeyTestData.KEY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].length()").value(19))
