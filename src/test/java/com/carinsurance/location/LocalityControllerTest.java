@@ -7,16 +7,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.carinsurance.common.exception.ResourceNotFoundException;
+import com.carinsurance.common.security.SecurityConfig;
 import com.carinsurance.location.dto.LocalityResponse;
 import com.carinsurance.location.dto.ZoneResponse;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(LocalityController.class)
+@Import(SecurityConfig.class)
 class LocalityControllerTest {
 
     private static final String BASE = "/api/v1/localities";

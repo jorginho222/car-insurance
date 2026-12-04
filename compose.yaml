@@ -25,6 +25,8 @@ services:
       - 'SPRING_DATASOURCE_USERNAME=car_insurance'
       - 'SPRING_DATASOURCE_PASSWORD=secret'
       - 'SPRING_DOCKER_COMPOSE_ENABLED=false'
+      # Set it in the shell or in a .env file next to this one (see "API key" in the README)
+      - 'REPORTS_MCP_API_KEY_HASHES=${REPORTS_MCP_API_KEY_HASHES:-}'
     ports:
       - '8080:8080'
     depends_on:

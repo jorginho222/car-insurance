@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -51,6 +52,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(UnderAgeDriverException.class)
     ProblemDetail handleUnderAgeDriver(UnderAgeDriverException ex) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Driver under age", ex.getMessage());
+    }
+
+    /** Thrown by the security filters, which hand it over through {@code SecurityConfig}. */
+    @ExceptionHandler(AuthenticationException.class)
+    ProblemDetail handleUnauthenticated(AuthenticationException ex) {
+        return problem(HttpStatus.UNAUTHORIZED, "Unauthorized", "A valid API key is required in the X-API-Key header");
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

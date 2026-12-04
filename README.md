@@ -56,6 +56,38 @@ Java code is formatted with [Spotless](https://github.com/diffplug/spotless) usi
 
 ## API
 
+### API key
+The report endpoints, `GET /api/v1/quotations/all` and `GET /api/v1/policies/all`, require an API key in the
+`X-API-Key` header of every request. The same key works for both. **Every other endpoint is open**, including the ones
+that return personal data, so don't expose the whole API to an external client.
+
+A missing or wrong key returns 401:
+```json
+{ "title": "Unauthorized", "status": 401, "detail": "A valid API key is required in the X-API-Key header",
+  "instance": "/api/v1/policies/all" }
+```
+
+The client keeps the key, and this app only gets its SHA-256 hash, in `REPORTS_MCP_API_KEY_HASHES`:
+```bash
+KEY=$(openssl rand -hex 32)
+echo "$KEY"                                                        # goes to the client's secrets
+export REPORTS_MCP_API_KEY_HASHES=$(printf %s "$KEY" | sha256sum | cut -d' ' -f1)   # goes to this app
+```
+Then start the app from the same shell. With Docker Compose the variable can also go in a `.env` file next to
+`compose.yaml` (ignored by git).
+
+- Without the variable the app starts, but both endpoints always return 401. A value that isn't a SHA-256 hash stops the
+  app from starting.
+- To rotate the key without downtime: set both hashes separated by a comma and restart, switch the client to the new
+  key, then remove the old hash and restart.
+- Each client has a name in `api-key.clients` (`application.yml`), which is logged with its requests. To add another
+  client, add an entry with its own variable.
+- Use HTTPS outside local development: the key travels in the header as is.
+- In Swagger UI, enter the key with the **Authorize** button. In `requests.http` it is the `reportsApiKey` variable:
+  with the VS Code REST Client, set it in `.vscode/settings.json` (ignored by git), under
+  `"rest-client.environmentVariables": { "$shared": { "reportsApiKey": "<key>" } }`; with IntelliJ, in
+  `http-client.private.env.json` (also ignored).
+
 ### Insureds
 Read-only. An insured is created by issuing a policy (see [Policies](#policies)). Updating and deleting insureds
 will come later, together with reusing an existing insured for a new policy.
@@ -166,7 +198,7 @@ catalog cascade (ending at a valuation) and the locality with the postal code lo
 |---|---|---|---|
 | POST | `/api/v1/quotations` | 201 + `Location` | 400 validation / valuation not current, 404 valuation or locality, 422 driver under 18 |
 | GET | `/api/v1/quotations/{id}` | 200 | 404 |
-| GET | `/api/v1/quotations/all` | 200 (list, not paged) | — |
+| GET | `/api/v1/quotations/all` ([API key](#api-key)) | 200 (list, not paged) | 401 missing or wrong key |
 | GET | `/api/v1/quotations?email=&page=&size=&sort=` or `?code=` | 200 (paged) | 400 neither or both of `email` / `code`, invalid `email` |
 
 ```json
@@ -297,7 +329,7 @@ transaction it creates the insured and the insured vehicle and marks the quotati
 |---|---|---|---|
 | POST | `/api/v1/policies` | 201 + `Location` | 400 validation / plan not in quotation / installments not offered / `validFrom` out of range, 404 quotation, 409 quotation not open / plate already insured for that period / duplicate document or email |
 | GET | `/api/v1/policies/{id}` | 200 | 404 |
-| GET | `/api/v1/policies/all` | 200 (list, not paged) | — |
+| GET | `/api/v1/policies/all` ([API key](#api-key)) | 200 (list, not paged) | 401 missing or wrong key |
 
 Request:
 ```json

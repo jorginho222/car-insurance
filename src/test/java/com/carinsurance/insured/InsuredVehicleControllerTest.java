@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.carinsurance.common.exception.ResourceNotFoundException;
+import com.carinsurance.common.security.SecurityConfig;
 import com.carinsurance.insured.dto.InsuredVehicleResponse;
 import com.carinsurance.vehicle.VehicleType;
 import com.carinsurance.vehicle.dto.VehicleCatalogResponse;
@@ -22,6 +23,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
@@ -29,6 +31,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(InsuredVehicleController.class)
+@Import(SecurityConfig.class)
 class InsuredVehicleControllerTest {
 
     private static final String BASE = "/api/v1/insureds/1/vehicles";

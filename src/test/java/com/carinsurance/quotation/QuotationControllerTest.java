@@ -15,6 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.carinsurance.common.exception.InvalidRequestException;
 import com.carinsurance.common.exception.ResourceNotFoundException;
+import com.carinsurance.common.security.ApiKeyTestData;
+import com.carinsurance.common.security.SecurityConfig;
 import com.carinsurance.quotation.dto.QuotationRequest;
 import com.carinsurance.quotation.dto.QuotationResponse;
 import com.carinsurance.quotation.dto.QuotationSummary;
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -35,6 +38,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(QuotationController.class)
+@Import(SecurityConfig.class)
 class QuotationControllerTest {
 
     private static final String BASE = "/api/v1/quotations";
@@ -182,7 +186,7 @@ class QuotationControllerTest {
                 "GBA");
         given(service.findAll()).willReturn(List.of(summary));
 
-        mockMvc.perform(get(BASE + "/all"))
+        mockMvc.perform(get(BASE + "/all").header(ApiKeyTestData.HEADER, ApiKeyTestData.KEY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].code").value("Q-2026-000123"))

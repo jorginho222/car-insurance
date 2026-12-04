@@ -24,6 +24,11 @@ quotation:
   # When to mark quotations past their valid-until date as EXPIRED (daily at 00:05).
   expiration-cron: "0 5 0 * * *"
 
+api-key:
+  clients:
+    # Comma-separated SHA-256 hashes (hex) of the active keys of each client. Without any, its requests get a 401.
+    reports-mcp: ${REPORTS_MCP_API_KEY_HASHES:}
+
 management:
   endpoints:
     web:

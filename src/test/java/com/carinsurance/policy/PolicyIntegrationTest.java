@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.carinsurance.TestcontainersConfiguration;
+import com.carinsurance.common.security.ApiKeyTestData;
 import com.carinsurance.location.Locality;
 import com.carinsurance.location.LocalityRepository;
 import com.carinsurance.policy.dto.PolicySummary;
@@ -290,7 +291,7 @@ class PolicyIntegrationTest {
 
     @Test
     void findsAllPoliciesNewestFirst() throws Exception {
-        mockMvc.perform(get(BASE + "/all"))
+        mockMvc.perform(get(BASE + "/all").header(ApiKeyTestData.HEADER, ApiKeyTestData.KEY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
 
@@ -301,7 +302,7 @@ class PolicyIntegrationTest {
         createPolicy(newer.quotationId(), newer.civilLiability(), today, "AB777CD")
                 .andExpect(status().isCreated());
 
-        mockMvc.perform(get(BASE + "/all"))
+        mockMvc.perform(get(BASE + "/all").header(ApiKeyTestData.HEADER, ApiKeyTestData.KEY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].planName").value("CIVIL_LIABILITY"))
