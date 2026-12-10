@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import com.carinsurance.common.exception.ConflictException;
 import com.carinsurance.common.exception.InvalidRequestException;
 import com.carinsurance.common.exception.ResourceNotFoundException;
+import com.carinsurance.insured.Address;
 import com.carinsurance.insured.Insured;
 import com.carinsurance.insured.InsuredMapper;
 import com.carinsurance.insured.InsuredService;
@@ -146,6 +147,7 @@ class PolicyServiceTest {
                 installments,
                 PaymentMethod.CARD,
                 validFrom,
+                null,
                 "Jane",
                 "Doe",
                 "30123456",
@@ -159,6 +161,43 @@ class PolicyServiceTest {
                 "8AP17000000123456");
     }
 
+    private static PolicyRequest requestForInsured(long insuredId) {
+        return new PolicyRequest(
+                7L,
+                72L,
+                1,
+                PaymentMethod.CARD,
+                TODAY,
+                insuredId,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                "AB123CD",
+                "ENG-12345",
+                "8AP17000000123456");
+    }
+
+    /** Insured 3, stored with an address in another locality than the quotation's. */
+    private static Insured existingInsured(LocalDate dateOfBirth) {
+        Insured insured = new Insured();
+        insured.setId(3L);
+        insured.setFirstName("Jane");
+        insured.setLastName("Doe");
+        insured.setDocumentNumber("30123456");
+        insured.setDateOfBirth(dateOfBirth);
+        insured.setEmail("jane@example.com");
+        insured.setPhone("+54 11 5555 1234");
+        insured.setAddress(new Address("Calle 1", "ROSARIO", "Santa Fe", "2000", "Argentina"));
+        insured.setLicenseNumber("B-123456");
+        insured.setLicenseIssueDate(LocalDate.of(2010, 6, 1));
+        return insured;
+    }
+
     private void givenTheQuotationExists() {
         given(quotationRepository.findForPolicyById(7L)).willReturn(Optional.of(quotation));
     }
@@ -170,6 +209,10 @@ class PolicyServiceTest {
             insured.setId(3L);
             return insured;
         });
+        givenVehicleAndPolicyCreationSucceeds();
+    }
+
+    private void givenVehicleAndPolicyCreationSucceeds() {
         given(vehicleService.create(any(), any(), any())).willAnswer(inv -> {
             Insured insured = inv.getArgument(0);
             NewInsuredVehicle data = inv.getArgument(2);
@@ -231,6 +274,48 @@ class PolicyServiceTest {
         assertThat(insured.getValue().address().getPostalCode()).isEqualTo("1602");
         assertThat(insured.getValue().address().getCountry()).isEqualTo("Argentina");
         verify(vehicleService).create(any(), eq(valuation), any());
+    }
+
+    @Test
+    void existingInsuredIsReusedAsStored() {
+        givenTheQuotationExists();
+        Insured insured = existingInsured(LocalDate.of(1990, 5, 17));
+        given(insuredService.getById(3L)).willReturn(insured);
+        givenVehicleAndPolicyCreationSucceeds();
+
+        PolicyResponse response = service.create(requestForInsured(3L));
+
+        assertThat(response.insured().id()).isEqualTo(3L);
+        assertThat(response.insured().address().locality()).isEqualTo("ROSARIO");
+        assertThat(response.locality().name()).isEqualTo("FLORIDA");
+        assertThat(response.vehicle().licensePlate()).isEqualTo("AB123CD");
+        assertThat(insured.getVehicles()).hasSize(1);
+        assertThat(quotation.getStatus()).isEqualTo(QuotationStatus.ACCEPTED);
+        verify(insuredService, never()).create(any());
+        verify(vehicleService).create(eq(insured), eq(valuation), any());
+    }
+
+    @Test
+    void unknownInsuredIsNotFound() {
+        givenTheQuotationExists();
+        given(insuredService.getById(3L)).willThrow(new ResourceNotFoundException("Insured", 3L));
+
+        assertThatThrownBy(() -> service.create(requestForInsured(3L)))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Insured with id 3 not found");
+        assertNothingCreated();
+    }
+
+    @Test
+    void insuredBornOnAnotherDateThanTheQuotedDriverIsRejected() {
+        givenTheQuotationExists();
+        given(insuredService.getById(3L)).willReturn(existingInsured(LocalDate.of(1991, 5, 17)));
+
+        assertThatThrownBy(() -> service.create(requestForInsured(3L)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("Quotation Q-2026-000007 was made for a driver born on 1990-05-17, but insured 3 was born"
+                        + " on 1991-05-17");
+        assertNothingCreated();
     }
 
     @Test
@@ -314,6 +399,7 @@ class PolicyServiceTest {
 
     private void assertNothingCreated() {
         verify(insuredService, never()).create(any());
+        verify(vehicleService, never()).create(any(), any(), any());
         verify(numberGenerator, never()).next(anyInt());
         verify(repository, never()).saveAndFlush(any());
     }

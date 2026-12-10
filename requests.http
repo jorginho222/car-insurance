@@ -4,6 +4,9 @@ GET http://localhost:8080/api/v1/insureds/3
 ### List insureds (paged)
 GET http://localhost:8080/api/v1/insureds?page=0&size=20&sort=lastName,asc
 
+### Search insureds by document number (0 or 1 result; send its id as insuredId to issue another policy)
+GET http://localhost:8080/api/v1/insureds?documentNumber=30123456
+
 ### Catalog step 1-2: makes for a vehicle type
 GET http://localhost:8080/api/v1/vehicle-catalog/makes?vehicleType=CAR
 
@@ -76,6 +79,22 @@ Content-Type: application/json
   "licensePlate": "AB 123 CD",
   "engineNumber": "ENG-12345",
   "chassisNumber": "8AP17000000123456"
+}
+
+### Create policy for an existing insured (no insured data; the quotation's birthDate must be the insured's)
+POST http://localhost:8080/api/v1/policies
+Content-Type: application/json
+
+{
+  "quotationId": 205,
+  "planId": 610,
+  "installments": 1,
+  "paymentMethod": "CBU",
+  "validFrom": "2026-12-13",
+  "insuredId": 101,
+  "licensePlate": "AC 457 DE",
+  "engineNumber": "ENG-67897",
+  "chassisNumber": "8AP17000000654321"
 }
 
 ### Get policy by id

@@ -85,8 +85,12 @@ class PolicyIntegrationTest {
     }
 
     private QuotedPlans quote() throws Exception {
+        return quote(today.minusYears(30));
+    }
+
+    private QuotedPlans quote(LocalDate birthDate) throws Exception {
         String body = """
-                {"valuationId": %d, "birthDate": "%s", "localityId": %d, "email": "driver@example.com"}""".formatted(valuation.getId(), today.minusYears(30), locality.getId());
+                {"valuationId": %d, "birthDate": "%s", "localityId": %d, "email": "driver@example.com"}""".formatted(valuation.getId(), birthDate, locality.getId());
         String response = mockMvc.perform(post("/api/v1/quotations")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
@@ -157,6 +161,70 @@ class PolicyIntegrationTest {
         mockMvc.perform(get("/api/v1/insureds/" + insuredId + "/vehicles/" + vehicleId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.engineNumber").value("ENG-12345"));
+    }
+
+    @Test
+    void existingInsuredFoundByDocumentNumberGetsAnotherPolicy() throws Exception {
+        QuotedPlans first = quote();
+        mockMvc.perform(post(BASE)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PolicyTestData.json(
+                                first.quotationId(),
+                                first.fullCoverage(),
+                                12,
+                                today,
+                                "DOC-REUSE-1",
+                                "reuse@example.com",
+                                "AB100CD")))
+                .andExpect(status().isCreated());
+
+        String found = mockMvc.perform(get("/api/v1/insureds").param("documentNumber", "DOC-REUSE-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        long insuredId = ((Number) JsonPath.read(found, "$.content[0].id")).longValue();
+
+        QuotedPlans second = quote();
+        mockMvc.perform(post(BASE)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PolicyTestData.jsonForInsured(
+                                second.quotationId(), second.civilLiability(), 1, today, insuredId, "AB200CD")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.insured.id").value(insuredId))
+                .andExpect(jsonPath("$.insured.email").value("reuse@example.com"))
+                .andExpect(jsonPath("$.vehicle.licensePlate").value("AB200CD"));
+
+        mockMvc.perform(get("/api/v1/insureds/" + insuredId + "/vehicles"))
+                .andExpect(jsonPath("$.page.totalElements").value(2));
+        assertThat(quotationStatus(second.quotationId())).isEqualTo("ACCEPTED");
+    }
+
+    @Test
+    void existingInsuredMustBeTheQuotedDriversAge() throws Exception {
+        QuotedPlans first = quote();
+        String created = createPolicy(first.quotationId(), first.fullCoverage(), today, "AB300CD")
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        long insuredId = ((Number) JsonPath.read(created, "$.insured.id")).longValue();
+
+        QuotedPlans other = quote(today.minusYears(40));
+        mockMvc.perform(post(BASE)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PolicyTestData.jsonForInsured(
+                                other.quotationId(), other.fullCoverage(), 12, today, insuredId, "AB400CD")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(matchesPattern(".*was made for a driver born on.*")));
+        assertThat(quotationStatus(other.quotationId())).isEqualTo("QUOTED");
+
+        mockMvc.perform(post(BASE)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PolicyTestData.jsonForInsured(
+                                other.quotationId(), other.fullCoverage(), 12, today, 999_999_999L, "AB400CD")))
+                .andExpect(status().isNotFound());
     }
 
     @Test

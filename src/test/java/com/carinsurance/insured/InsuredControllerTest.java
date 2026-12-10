@@ -1,6 +1,8 @@
 package com.carinsurance.insured;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -74,12 +76,31 @@ class InsuredControllerTest {
 
     @Test
     void listReturnsPagedInsureds() throws Exception {
-        given(service.findAll(any())).willReturn(new PageImpl<>(List.of(response(1L)), PageRequest.of(0, 20), 1));
+        given(service.search(isNull(), any()))
+                .willReturn(new PageImpl<>(List.of(response(1L)), PageRequest.of(0, 20), 1));
 
         mockMvc.perform(get("/api/v1/insureds"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(1))
                 .andExpect(jsonPath("$.page.totalElements").value(1));
+    }
+
+    @Test
+    void listFiltersByDocumentNumber() throws Exception {
+        given(service.search(eq("DOC-1"), any()))
+                .willReturn(new PageImpl<>(List.of(response(1L)), PageRequest.of(0, 20), 1));
+
+        mockMvc.perform(get("/api/v1/insureds").param("documentNumber", "DOC-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].documentNumber").value("DOC-1"))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
+    }
+
+    @Test
+    void documentNumberLongerThan50IsRejected() throws Exception {
+        mockMvc.perform(get("/api/v1/insureds").param("documentNumber", "1".repeat(51)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.documentNumber").exists());
     }
 
     /** Insureds are created by issuing a policy. */

@@ -8,7 +8,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Insureds are created when a policy is issued; they can be read by id or listed. */
+/**
+ * Insureds are created when a policy is issued, or reused by a later policy; they can be read by id or searched by
+ * document number.
+ */
 @Service
 @Transactional(readOnly = true)
 public class InsuredService {
@@ -42,12 +45,27 @@ public class InsuredService {
         return repository.saveAndFlush(mapper.toEntity(data));
     }
 
-    public InsuredResponse findById(Long id) {
-        return mapper.toResponse(
-                repository.findById(id).orElseThrow(() -> new ResourceNotFoundException(RESOURCE, id)));
+    /**
+     * The insured entity, e.g. to reuse it for a new policy (in the policy's transaction).
+     *
+     * @throws ResourceNotFoundException if there is no insured with that id
+     */
+    public Insured getById(Long id) {
+        return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException(RESOURCE, id));
     }
 
-    public Page<InsuredResponse> findAll(Pageable pageable) {
-        return repository.findAll(pageable).map(mapper::toResponse);
+    public InsuredResponse findById(Long id) {
+        return mapper.toResponse(getById(id));
+    }
+
+    /**
+     * The insured with {@code documentNumber} (trimmed; a page of at most one), or every insured when it is null or
+     * blank.
+     */
+    public Page<InsuredResponse> search(String documentNumber, Pageable pageable) {
+        Page<Insured> page = documentNumber == null || documentNumber.isBlank()
+                ? repository.findAll(pageable)
+                : repository.findByDocumentNumber(documentNumber.trim(), pageable);
+        return page.map(mapper::toResponse);
     }
 }

@@ -26,8 +26,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Issues policies from quoted plans, creating the insured and the insured vehicle with them, and reads them by id or
- * all together as summaries.
+ * Issues policies from quoted plans, for a new or an existing insured, creating the insured vehicle with them, and
+ * reads them by id or all together as summaries.
  */
 @Service
 @Transactional(readOnly = true)
@@ -71,11 +71,14 @@ public class PolicyService {
     /**
      * Issues a policy from a quoted plan and marks its quotation as accepted.
      *
-     * @throws ResourceNotFoundException if the quotation doesn't exist
-     * @throws InvalidRequestException if the plan isn't one of the quotation's, the installments aren't offered, or
-     *     validFrom isn't between today and {@value #MAX_DAYS_UNTIL_START} days from now
+     * @throws ResourceNotFoundException if the quotation or the given insured doesn't exist
+     * @throws InvalidRequestException if the plan isn't one of the quotation's, the installments aren't offered,
+     *     validFrom isn't between today and {@value #MAX_DAYS_UNTIL_START} days from now, or the given insured's birth
+     *     date isn't the quoted driver's
      * @throws ConflictException if the quotation isn't open (QUOTED and still valid) or the plate already has a policy
      *     overlapping the new one
+     * @throws com.carinsurance.common.exception.DuplicateResourceException if a new insured's document number or
+     *     email is taken
      */
     @Transactional
     public PolicyResponse create(PolicyRequest request) {
@@ -98,21 +101,7 @@ public class PolicyService {
         }
 
         Locality locality = quotation.getLocality();
-        Insured insured = insuredService.create(new NewInsured(
-                request.firstName(),
-                request.lastName(),
-                request.documentNumber(),
-                quotation.getDriverBirthDate(),
-                request.email(),
-                request.phone(),
-                new Address(
-                        request.street(),
-                        locality.getName(),
-                        locality.getProvince(),
-                        locality.getPostalCode(),
-                        COUNTRY),
-                request.licenseNumber(),
-                request.licenseIssueDate()));
+        Insured insured = resolveInsured(request, quotation);
         InsuredVehicle vehicle = vehicleService.create(
                 insured,
                 quotation.getValuation(),
@@ -128,6 +117,43 @@ public class PolicyService {
                 paymentOption,
                 request.paymentMethod());
         return mapper.toResponse(repository.saveAndFlush(policy));
+    }
+
+    /**
+     * The existing insured {@code insuredId}, who must be the quoted driver's age, or a new insured from the request's
+     * data, the quotation's driver birth date and an address in the quotation's locality. An existing insured is used
+     * as stored.
+     */
+    private Insured resolveInsured(PolicyRequest request, Quotation quotation) {
+        if (request.insuredId() != null) {
+            Insured insured = insuredService.getById(request.insuredId());
+            if (!insured.getDateOfBirth().equals(quotation.getDriverBirthDate())) {
+                throw new InvalidRequestException(
+                        "Quotation %s was made for a driver born on %s, but insured %d was born on %s"
+                                .formatted(
+                                        quotation.getCode(),
+                                        quotation.getDriverBirthDate(),
+                                        insured.getId(),
+                                        insured.getDateOfBirth()));
+            }
+            return insured;
+        }
+        Locality locality = quotation.getLocality();
+        return insuredService.create(new NewInsured(
+                request.firstName(),
+                request.lastName(),
+                request.documentNumber(),
+                quotation.getDriverBirthDate(),
+                request.email(),
+                request.phone(),
+                new Address(
+                        request.street(),
+                        locality.getName(),
+                        locality.getProvince(),
+                        locality.getPostalCode(),
+                        COUNTRY),
+                request.licenseNumber(),
+                request.licenseIssueDate()));
     }
 
     public PolicyResponse findById(Long id) {

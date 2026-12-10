@@ -10,12 +10,17 @@ import static org.mockito.Mockito.verify;
 import com.carinsurance.common.exception.DuplicateResourceException;
 import com.carinsurance.common.exception.ResourceNotFoundException;
 import com.carinsurance.insured.dto.InsuredResponse;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 @ExtendWith(MockitoExtension.class)
 class InsuredServiceTest {
@@ -82,5 +87,29 @@ class InsuredServiceTest {
         given(repository.findById(42L)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.findById(42L)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void searchByDocumentNumberTrimsIt() {
+        Pageable pageable = PageRequest.of(0, 20);
+        Insured insured = new InsuredMapper().toEntity(InsuredTestData.newInsured("DOC-1", "a@b.com"));
+        given(repository.findByDocumentNumber("DOC-1", pageable)).willReturn(new PageImpl<>(List.of(insured)));
+
+        Page<InsuredResponse> page = service.search(" DOC-1 ", pageable);
+
+        assertThat(page.getContent())
+                .extracting(InsuredResponse::documentNumber)
+                .containsExactly("DOC-1");
+        verify(repository, never()).findAll(pageable);
+    }
+
+    @Test
+    void searchWithoutDocumentNumberListsAll() {
+        Pageable pageable = PageRequest.of(0, 20);
+        given(repository.findAll(pageable)).willReturn(Page.empty());
+
+        assertThat(service.search(null, pageable)).isEmpty();
+        assertThat(service.search(" ", pageable)).isEmpty();
+        verify(repository, never()).findByDocumentNumber(any(), any());
     }
 }

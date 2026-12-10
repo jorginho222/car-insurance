@@ -62,6 +62,27 @@ class InsuredIntegrationTest {
     }
 
     @Test
+    void listCanBeFilteredByDocumentNumber() throws Exception {
+        Insured jane = service.create(InsuredTestData.newInsured("DOC-300", "jane@example.com"));
+        service.create(InsuredTestData.newInsured("DOC-301", "john@example.com"));
+
+        mockMvc.perform(get(BASE).param("documentNumber", " DOC-300 "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(jane.getId()))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
+
+        mockMvc.perform(get(BASE).param("documentNumber", "DOC-999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(0))
+                .andExpect(jsonPath("$.page.totalElements").value(0));
+
+        mockMvc.perform(get(BASE).param("documentNumber", ""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(2));
+    }
+
+    @Test
     void duplicateDocumentOrEmailIsRejected() {
         service.create(InsuredTestData.newInsured("DOC-200", "first@example.com"));
 
