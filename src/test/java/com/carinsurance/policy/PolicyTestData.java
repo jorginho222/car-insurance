@@ -67,4 +67,22 @@ final class PolicyTestData {
                         engineNumber,
                         chassisNumber);
     }
+
+    /** A valid create-policy body for an existing insured: {@code insuredId} instead of the insured's data. */
+    static String jsonForInsured(
+            long quotationId, long planId, int installments, LocalDate validFrom, long insuredId, String licensePlate) {
+        return """
+                {
+                  "quotationId": %d,
+                  "planId": %d,
+                  "installments": %d,
+                  "paymentMethod": "CARD",
+                  "validFrom": "%s",
+                  "insuredId": %d,
+                  "licensePlate": "%s",
+                  "engineNumber": "ENG-12345",
+                  "chassisNumber": "8AP17000000123456"
+                }
+                """.formatted(quotationId, planId, installments, validFrom, insuredId, licensePlate);
+    }
 }

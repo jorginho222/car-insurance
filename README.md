@@ -1,7 +1,7 @@
 # Car Insurance
 
 Spring Boot 4.1 / Java 21 backend for a car insurance company. It quotes every plan for a vehicle and a locality,
-stores the **quotations**, and issues **policies** from a quoted plan. Issuing a policy creates the **insured**
+stores the **quotations**, and issues **policies** from a quoted plan. Issuing a policy creates (or reuses) the **insured**
 (policyholder) and their **vehicle**. Read-only reference data: the **vehicle catalog** (make, model, version, and
 valuations per year) and the **localities** with their pricing zones.
 
@@ -89,13 +89,13 @@ Then start the app from the same shell. With Docker Compose the variable can als
   `http-client.private.env.json` (also ignored).
 
 ### Insureds
-Read-only. An insured is created by issuing a policy (see [Policies](#policies)). Updating and deleting insureds
-will come later, together with reusing an existing insured for a new policy.
+Read-only. An insured is created by issuing a policy, and a later policy can reuse it (see [Policies](#policies)).
+Updating and deleting insureds will come later.
 
 | Method | Path | Success | Errors |
 |---|---|---|---|
 | GET | `/api/v1/insureds/{id}` | 200 | 404 |
-| GET | `/api/v1/insureds?page=&size=&sort=` | 200 (paged) | |
+| GET | `/api/v1/insureds?documentNumber=&page=&size=&sort=` | 200 (paged) | 400 `documentNumber` over 50 characters |
 
 Response:
 ```json
@@ -108,6 +108,10 @@ Response:
 }
 ```
 - `documentNumber` and `email` are unique across insureds (email stored trimmed and lower-cased).
+- Search: without `documentNumber` (or with a blank one) the list has every insured. With it, only the insured with
+  that document number (exact match, ignoring surrounding spaces), so the page has 0 or 1 item; no match is an empty
+  page, not a 404. The client uses it to find an existing customer and send their `id` as `insuredId` when issuing a
+  policy.
 - The address `locality`, `province` and `postalCode` come from the quotation's locality, and `country` is always
   `Argentina`. Only `street` is entered. Migration `V14` renamed the columns `city` to `locality` and `state` to
   `province`.
@@ -323,11 +327,12 @@ Storage and status:
 
 ### Policies
 Issues a policy from one plan of an open quotation, with one of that plan's payment options. In the same
-transaction it creates the insured and the insured vehicle and marks the quotation `ACCEPTED`.
+transaction it creates the insured (or reuses an existing one) and the insured vehicle and marks the quotation
+`ACCEPTED`.
 
 | Method | Path | Success | Errors |
 |---|---|---|---|
-| POST | `/api/v1/policies` | 201 + `Location` | 400 validation / plan not in quotation / installments not offered / `validFrom` out of range, 404 quotation, 409 quotation not open / plate already insured for that period / duplicate document or email |
+| POST | `/api/v1/policies` | 201 + `Location` | 400 validation / plan not in quotation / installments not offered / `validFrom` out of range / insured's birth date isn't the quoted one, 404 quotation or insured, 409 quotation not open / plate already insured for that period / duplicate document or email |
 | GET | `/api/v1/policies/{id}` | 200 | 404 |
 | GET | `/api/v1/policies/all` ([API key](#api-key)) | 200 (list, not paged) | 401 missing or wrong key |
 
@@ -339,6 +344,15 @@ Request:
   "phone": "+54 11 5555 1234", "street": "Av. Rivadavia 1234",
   "licenseNumber": "B-123456", "licenseIssueDate": "2010-06-01",
   "licensePlate": "AB 123 CD", "engineNumber": "ENG-12345", "chassisNumber": "8AP17000000123456"
+}
+```
+Request for an existing insured (found with `GET /api/v1/insureds?documentNumber=`): `insuredId` instead of the
+insured's data, `firstName` to `licenseIssueDate`.
+```json
+{
+  "quotationId": 43, "planId": 75, "installments": 1, "paymentMethod": "CBU", "validFrom": "2026-12-01",
+  "insuredId": 3,
+  "licensePlate": "AC 456 DE", "engineNumber": "ENG-67890", "chassisNumber": "8AP17000000654321"
 }
 ```
 Response (GET returns the same shape):
@@ -362,11 +376,11 @@ Response (GET returns the same shape):
 `insured` and `vehicle` have the same shape as in [Insureds](#insureds) and [Insured vehicles](#insured-vehicles).
 
 What comes from where:
-- From the **quotation**: the vehicle's valuation (catalog entry and year), the locality (stored on the policy and
-  used for the insured's address), the insured's `dateOfBirth` (the quoted driver birth date), and the plan with
-  its coverages and premiums.
-- From the **request**: the chosen plan and payment option, payment method, start date, the insured's personal
-  data and street, and the vehicle's plate, engine and chassis numbers.
+- From the **quotation**: the vehicle's valuation (catalog entry and year), the locality (stored on the policy and,
+  for a new insured, used for their address), a new insured's `dateOfBirth` (the quoted driver birth date), and the
+  plan with its coverages and premiums.
+- From the **request**: the chosen plan and payment option, payment method, start date, either a new insured's
+  personal data and street or an existing `insuredId`, and the vehicle's plate, engine and chassis numbers.
 
 Rules:
 - The quotation must be **open**: `QUOTED` and `validUntil` today or later. Otherwise 409. So a quotation becomes
@@ -385,9 +399,17 @@ Rules:
   concurrent requests can't both pass the check.
 - `engineNumber`: 5 to 20 letters, digits or hyphens. `chassisNumber`: a 17-character VIN (letters except I, O and
   Q, and digits).
-- Insured fields are validated like the insured: required names, `email` format, `phone` (7–30 digits, spaces,
-  `()-`, optional leading `+`), `licenseIssueDate` today or earlier. An insured with the same document number or
-  email already existing returns 409. Reusing an existing insured will come later.
+- The insured is given one way only:
+  - **New insured**: no `insuredId`, and all of `firstName`, `lastName`, `documentNumber`, `email`, `phone`,
+    `street`, `licenseNumber` and `licenseIssueDate` (a missing one returns 400 with
+    `"must not be blank when insuredId is not given"`). They are validated like the insured: `email` format, `phone`
+    (7–30 digits, spaces, `()-`, optional leading `+`), `licenseIssueDate` today or earlier. An insured with the same
+    document number or email already existing returns 409: reuse it with `insuredId` instead.
+  - **Existing insured**: `insuredId`, and none of those fields (each one sent returns 400 with
+    `"must be left out when insuredId is given"`). An unknown id returns 404. The insured's `dateOfBirth` must be the
+    quotation's driver birth date, since the premium was priced for that age (otherwise 400). The insured is used as
+    stored: their address, phone and email are **not** updated, even if the quotation's locality is a different one;
+    the policy still records the quotation's locality. The policy adds a new vehicle to the insured.
 - Any failure rolls the whole request back: no insured, vehicle or policy is stored and the quotation stays
   `QUOTED`.
 

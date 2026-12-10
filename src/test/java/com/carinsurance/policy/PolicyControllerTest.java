@@ -1,6 +1,7 @@
 package com.carinsurance.policy;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -124,6 +125,45 @@ class PolicyControllerTest {
                 .andExpect(jsonPath("$.errors.documentNumber").exists())
                 .andExpect(jsonPath("$.errors.street").exists())
                 .andExpect(jsonPath("$.errors.licensePlate").exists());
+    }
+
+    @Test
+    void acceptsAnExistingInsuredWithoutTheirData() throws Exception {
+        given(service.create(any())).willReturn(response(9L));
+
+        mockMvc.perform(post(BASE)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PolicyTestData.jsonForInsured(7L, 72L, 12, VALID_FROM, 3L, "AB123CD")))
+                .andExpect(status().isCreated());
+        verify(service).create(argThat(request -> request.insuredId() == 3L && request.firstName() == null));
+    }
+
+    @Test
+    void rejectsInsuredDataTogetherWithAnExistingInsured() throws Exception {
+        String body = body("AB123CD", "ENG-12345", "8AP17000000123456")
+                .replace("\"quotationId\": 7,", "\"quotationId\": 7, \"insuredId\": 3,");
+
+        mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.firstName").value("must be left out when insuredId is given"))
+                .andExpect(jsonPath("$.errors.documentNumber").value("must be left out when insuredId is given"))
+                .andExpect(jsonPath("$.errors.licenseIssueDate").value("must be left out when insuredId is given"));
+        verify(service, never()).create(any());
+    }
+
+    @Test
+    void rejectsPartialInsuredDataWithoutAnExistingInsured() throws Exception {
+        String body = body("AB123CD", "ENG-12345", "8AP17000000123456")
+                .replace("\"firstName\": \"Jane\"", "\"firstName\": \" \"")
+                .replace("\"licenseIssueDate\": \"2010-06-01\",", "");
+
+        mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.length()").value(2))
+                .andExpect(jsonPath("$.errors.firstName").value("must not be blank when insuredId is not given"))
+                .andExpect(
+                        jsonPath("$.errors.licenseIssueDate").value("must not be blank when insuredId is not given"));
+        verify(service, never()).create(any());
     }
 
     @Test
